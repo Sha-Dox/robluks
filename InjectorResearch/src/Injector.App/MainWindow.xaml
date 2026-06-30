@@ -1,0 +1,345 @@
+<Window x:Class="Injector.App.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="InjectorResearch — DLL Injection Demo"
+        Height="780" Width="1280"
+        FontFamily="Consolas" FontSize="12"
+        Background="{StaticResource Bg.Window}"
+        Foreground="{StaticResource Text.Primary}">
+    <Grid Margin="14">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+
+        <!-- Header -->
+        <StackPanel Grid.Row="0" Margin="0,0,0,10">
+            <TextBlock Text="InjectorResearch — DLL Injection &amp; API Hooking Demo"
+                       FontSize="20" FontWeight="Bold" Foreground="{StaticResource Accent.Cyan}"/>
+            <TextBlock TextWrapping="Wrap" Foreground="{StaticResource Text.Secondary}" Margin="0,4,0,0">
+                Educational visualization of the five-step injection mechanism. Pick a target
+                (or launch the bundled victim), inject the payload, observe the client/server
+                boundary. Anti-cheat processes are visible but hard-blocked.
+            </TextBlock>
+        </StackPanel>
+
+        <!-- Toolbar -->
+        <Border Grid.Row="1" Style="{StaticResource PanelChrome}" Margin="0,0,0,10" Padding="10,8">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+
+                <StackPanel Grid.Column="0" Orientation="Horizontal">
+                    <Button Name="StartVictimButton" Content="①  Start victim"
+                            Padding="14,7" Margin="0,0,8,0" Click="StartVictimButton_Click"/>
+                    <Button Name="InjectButton" Content="②  Inject payload"
+                            Padding="14,7" Margin="0,0,8,0" Click="InjectButton_Click" IsEnabled="False"/>
+                    <Button Name="TamperButton" Content="③  Tamper local memory"
+                            Padding="14,7" Margin="0,0,8,0" Click="TamperButton_Click" IsEnabled="False"/>
+                    <Button Name="ResetButton" Content="↺  Reset"
+                            Padding="14,7" Click="ResetButton_Click"/>
+                </StackPanel>
+
+                <!-- Target attachment pill -->
+                <Border Grid.Column="2" Background="{StaticResource Bg.Input}" CornerRadius="14"
+                        BorderBrush="{StaticResource Border.Strong}" BorderThickness="1" Padding="12,5">
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <Ellipse x:Name="TargetDot" Width="10" Height="10" Margin="0,0,8,0"
+                                 Fill="{StaticResource Text.Muted}" VerticalAlignment="Center"/>
+                        <TextBlock x:Name="TargetPillText" Text="No target attached"
+                                   Foreground="{StaticResource Text.Secondary}" VerticalAlignment="Center"/>
+                    </StackPanel>
+                </Border>
+            </Grid>
+        </Border>
+
+        <!-- Body tabs -->
+        <Border Grid.Row="2" Style="{StaticResource PanelChrome}" Padding="0">
+            <TabControl Background="Transparent" BorderThickness="0">
+                <TabItem Header="Steps">
+                    <Grid Margin="14">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="*"/>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="220"/>
+                        </Grid.RowDefinitions>
+
+                        <ListView Grid.Row="0" Name="StepList">
+                            <ListView.View>
+                                <GridView>
+                                    <GridViewColumn Header="Step"   Width="280" DisplayMemberBinding="{Binding Step}"/>
+                                    <GridViewColumn Header="Status" Width="110" DisplayMemberBinding="{Binding StatusText}"/>
+                                    <GridViewColumn Header="Detail" Width="800" DisplayMemberBinding="{Binding Detail}"/>
+                                </GridView>
+                            </ListView.View>
+                        </ListView>
+
+                        <TextBlock Grid.Row="1" Name="StepDescription" TextWrapping="Wrap"
+                                   Foreground="{StaticResource Text.Secondary}" Margin="0,10,0,6"
+                                   Text="Click ① to start the bundled victim, or pick a process from the Target tab."/>
+
+                        <Border Grid.Row="2" Background="{StaticResource Bg.Input}"
+                                BorderBrush="{StaticResource Border.Strong}" BorderThickness="1"
+                                CornerRadius="4" Padding="8">
+                            <ScrollViewer VerticalScrollBarVisibility="Auto" x:Name="LogScroll">
+                                <ItemsControl x:Name="LogItems">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <StackPanel/>
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                </ItemsControl>
+                            </ScrollViewer>
+                        </Border>
+                    </Grid>
+                </TabItem>
+
+                <TabItem Header="Target">
+                    <Grid Margin="14">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="*"/>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
+                        </Grid.RowDefinitions>
+
+                        <!-- Picker controls -->
+                        <Grid Grid.Row="0" Margin="0,0,0,10">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                            </Grid.RowDefinitions>
+
+                            <TextBlock Grid.Row="0" Grid.ColumnSpan="3"
+                                       Text="Target process (live list — anti-cheat processes are visible but cannot be selected)"
+                                       Foreground="{StaticResource Text.Secondary}" Margin="0,0,0,6"/>
+
+                            <TextBox Grid.Row="1" Grid.Column="0" x:Name="FilterBox"
+                                     Margin="0,0,8,0" Padding="8,5"
+                                     TextChanged="FilterBox_TextChanged"
+                                     ToolTip="Type to filter by PID, name, or window title. Substring match, case-insensitive."/>
+
+                            <Button Grid.Row="1" Grid.Column="1" x:Name="RefreshListButton"
+                                    Content="⟳  Refresh" Padding="14,5" Margin="0,0,8,0"
+                                    Click="RefreshListButton_Click"/>
+
+                            <Button Grid.Row="1" Grid.Column="2" x:Name="DetachButton"
+                                    Content="⨯  Detach" Padding="14,5" Click="DetachButton_Click"
+                                    IsEnabled="False"/>
+                        </Grid>
+
+                        <!-- Process list -->
+                        <ListView Grid.Row="1" x:Name="ProcessList" SelectionChanged="ProcessList_SelectionChanged">
+                            <ListView.View>
+                                <GridView>
+                                    <GridViewColumn Header="PID"           Width="70"  DisplayMemberBinding="{Binding Pid}"/>
+                                    <GridViewColumn Header="Process"       Width="240" DisplayMemberBinding="{Binding Name}"/>
+                                    <GridViewColumn Header="Window title"  Width="440" DisplayMemberBinding="{Binding Title}"/>
+                                    <GridViewColumn Header="Status"        Width="160" DisplayMemberBinding="{Binding StatusText}"/>
+                                </GridView>
+                            </ListView.View>
+                        </ListView>
+
+                        <!-- Manual PID input -->
+                        <Border Grid.Row="2" Background="{StaticResource Bg.Panel.Alt}"
+                                BorderBrush="{StaticResource Border.Subtle}" BorderThickness="1"
+                                CornerRadius="4" Padding="10,8" Margin="0,10,0,0">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Grid.Column="0" Text="Or paste a PID:" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                                <TextBox  Grid.Column="1" x:Name="ManualPidBox" Padding="6,4"/>
+                                <Button   Grid.Column="2" x:Name="UseManualPidButton" Content="Attach →" Padding="14,5" Margin="10,0,0,0" Click="UseManualPidButton_Click"/>
+                            </Grid>
+                        </Border>
+
+                        <!-- Picker status -->
+                        <TextBlock Grid.Row="3" x:Name="PickerStatus" Foreground="{StaticResource Text.Muted}" Margin="0,8,0,0"
+                                   Text="No target — click ⟳ Refresh to load the live process list, or use ① on the toolbar to launch the bundled victim."/>
+                    </Grid>
+                </TabItem>
+
+                <TabItem Header="Server Boundary">
+                    <Grid Margin="14">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="*"/>
+                        </Grid.RowDefinitions>
+
+                        <TextBlock Grid.Row="0" Text="Client / Server Boundary"
+                                   FontSize="16" FontWeight="Bold" Foreground="{StaticResource Accent.Amber}"/>
+
+                        <TextBlock Grid.Row="1" TextWrapping="Wrap" Foreground="{StaticResource Text.Secondary}" Margin="0,6,0,12">
+                            After a successful injection + tamper command, the local memory field the
+                            payload touched will diverge from the authoritative server value. The
+                            mismatch below is the network barrier in action — the local client lies,
+                            the server doesn't agree.
+                        </TextBlock>
+
+                        <Border Grid.Row="2" Background="{StaticResource Bg.Panel.Alt}"
+                                BorderBrush="{StaticResource Border.Subtle}" BorderThickness="1"
+                                CornerRadius="4" Padding="14,10">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="220"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="Auto"/>
+                                </Grid.RowDefinitions>
+
+                                <TextBlock Grid.Row="0" Grid.Column="0" Text="Victim PID:"               Foreground="{StaticResource Text.Secondary}" Margin="0,2"/>
+                                <TextBlock Grid.Row="0" Grid.Column="1" x:Name="PidText"    Text="(not started)" Foreground="{StaticResource Text.Primary}" Margin="0,2"/>
+
+                                <TextBlock Grid.Row="1" Grid.Column="0" Text="Local memory (client view):" Foreground="{StaticResource Text.Secondary}" Margin="0,2"/>
+                                <TextBlock Grid.Row="1" Grid.Column="1" x:Name="LocalText"  Text="—" Foreground="{StaticResource Text.Primary}" Margin="0,2"/>
+
+                                <TextBlock Grid.Row="2" Grid.Column="0" Text="Authoritative server value:" Foreground="{StaticResource Text.Secondary}" Margin="0,2"/>
+                                <TextBlock Grid.Row="2" Grid.Column="1" x:Name="ServerText" Text="—" Foreground="{StaticResource Text.Primary}" Margin="0,2"/>
+
+                                <TextBlock Grid.Row="3" Grid.Column="0" Text="Server verdict:"           Foreground="{StaticResource Text.Secondary}" Margin="0,2"/>
+                                <TextBlock Grid.Row="3" Grid.Column="1" x:Name="VerdictText" Text="—" Foreground="{StaticResource Text.Primary}" Margin="0,2"/>
+                            </Grid>
+                        </Border>
+
+                        <StackPanel Grid.Row="3" Orientation="Horizontal" Margin="0,12,0,0">
+                            <Button Name="PollButton" Content="⟳  Refresh server check" Padding="14,5" Click="PollButton_Click" IsEnabled="False"/>
+                        </StackPanel>
+                    </Grid>
+                </TabItem>
+
+                <TabItem Header="Script">
+                    <Grid Margin="14">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="*"/>
+                            <RowDefinition Height="160"/>
+                        </Grid.RowDefinitions>
+
+                        <!-- Toolbar -->
+                        <Border Grid.Row="0" Style="{StaticResource PanelChrome}" Padding="10,6" Margin="0,0,0,10">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <Button x:Name="RunScriptButton" Content="▶  Run" Padding="16,6"
+                                        Margin="0,0,8,0" Click="RunScriptButton_Click" IsEnabled="False"/>
+                                <TextBlock Grid.Column="1" x:Name="ScriptStatusText"
+                                           VerticalAlignment="Center" Foreground="{StaticResource Log.Info}"
+                                           Text="Ready. (inject payload first, then write+run scripts)"/>
+                            </Grid>
+                        </Border>
+
+                        <!-- Source editor -->
+                        <Border Grid.Row="1" Background="{StaticResource Bg.Input}"
+                                BorderBrush="{StaticResource Border.Strong}" BorderThickness="1" CornerRadius="4">
+                            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto">
+                                <TextBox x:Name="ScriptEditor" IsReadOnly="False"
+                                         Background="Transparent" BorderThickness="0"
+                                         FontFamily="Consolas" FontSize="12"
+                                         Foreground="{StaticResource Text.Primary}"
+                                         AcceptsReturn="True" TextWrapping="NoWrap"
+                                         Padding="6"
+                                         Text="-- Write Luau code here, then click Run&#10;print(&#34;hello from injected payload&#34;)&#10;return 1 + 2"/>
+                            </ScrollViewer>
+                        </Border>
+
+                        <!-- Output -->
+                        <Border Grid.Row="2" Background="{StaticResource Bg.Input}"
+                                BorderBrush="{StaticResource Border.Strong}" BorderThickness="1" CornerRadius="4" Margin="0,10,0,0">
+                            <Grid>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="*"/>
+                                </Grid.RowDefinitions>
+                                <TextBlock Grid.Row="0" Text="Output:" Foreground="{StaticResource Text.Muted}" Margin="6,4"/>
+                                <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+                                    <TextBox x:Name="ScriptOutput" IsReadOnly="True"
+                                             Background="Transparent" BorderThickness="0"
+                                             FontFamily="Consolas" FontSize="12"
+                                             Foreground="{StaticResource Text.Primary}"
+                                             AcceptsReturn="True" TextWrapping="Wrap"
+                                             Padding="6" Text="(run a script to see output)"/>
+                                </ScrollViewer>
+                            </Grid>
+                        </Border>
+                    </Grid>
+                </TabItem>
+
+                <TabItem Header="Payload Source">
+                    <Grid Margin="14">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="*"/>
+                        </Grid.RowDefinitions>
+                        <TextBlock Grid.Row="0" Foreground="{StaticResource Text.Secondary}" Margin="0,0,0,8" TextWrapping="Wrap">
+                            Read-only view of the bundled payload DLL source
+                            (<Run Foreground="{StaticResource Accent.Cyan}">src/Injector.Payload/EntryPoint.cs</Run>).
+                            The payload is loaded into the target by
+                            <Run Foreground="{StaticResource Accent.Cyan}">LoadLibraryW</Run>; its
+                            <Run Foreground="{StaticResource Accent.Cyan}">[ModuleInitializer]</Run>
+                            fires when the .NET runtime finishes mapping the assembly into the target.
+                        </TextBlock>
+                        <Border Grid.Row="1" Background="{StaticResource Bg.Input}" BorderBrush="{StaticResource Border.Strong}" BorderThickness="1" CornerRadius="4">
+                            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto">
+                                <TextBox x:Name="PayloadSourceBox" IsReadOnly="True"
+                                         Background="Transparent" BorderThickness="0"
+                                         FontFamily="Consolas" FontSize="12"
+                                         Foreground="{StaticResource Text.Primary}"
+                                         AcceptsReturn="True" TextWrapping="NoWrap"/>
+                            </ScrollViewer>
+                        </Border>
+                    </Grid>
+                </TabItem>
+
+                <TabItem Header="About">
+                    <ScrollViewer VerticalScrollBarVisibility="Auto">
+                        <StackPanel Margin="14">
+                            <TextBlock Text="About this build" FontSize="16" FontWeight="Bold" Foreground="{StaticResource Accent.Cyan}"/>
+
+                            <TextBlock TextWrapping="Wrap" Foreground="{StaticResource Text.Secondary}" Margin="0,8,0,0">
+                                <Run Text="InjectorResearch" FontWeight="Bold" Foreground="{StaticResource Text.Primary}"/>
+                                is a closed research demo of classic LoadLibraryW-based remote-thread DLL injection.
+                                The injector targets only the bundled Injector.Victim process. The Target tab lets
+                                you point at other processes, but every target is run through an anti-cheat blocklist
+                                (Riot, Vanguard, BattlEye, EAC, ESEA, FACEIT, VAC, nProtect, XignCode, PunkBuster,
+                                Denuvo) at selection time and at inject time. The blocklist is not configurable.
+                            </TextBlock>
+
+                            <TextBlock Text="Security note" Foreground="{StaticResource Accent.Red}" FontWeight="Bold" Margin="0,16,0,4"/>
+                            <TextBlock TextWrapping="Wrap" Foreground="{StaticResource Text.Secondary}">
+                                The five Win32 calls used here — OpenProcess, VirtualAllocEx, WriteProcessMemory,
+                                CreateRemoteThread, LoadLibraryW — are the canonical behavioral signature that
+                                Defender and EDR products key on for malware. Banking trojans and rootkits use
+                                the same calls. The fact that this demo has to live alongside an "antivirus may
+                                flag this" warning is itself the point of step 5 in the writeup.
+                            </TextBlock>
+
+                            <TextBlock Text="Build info" Foreground="{StaticResource Accent.Amber}" FontWeight="Bold" Margin="0,16,0,4"/>
+                            <TextBlock x:Name="BuildInfoText" TextWrapping="Wrap" Foreground="{StaticResource Text.Secondary}"/>
+                        </StackPanel>
+                    </ScrollViewer>
+                </TabItem>
+            </TabControl>
+        </Border>
+    </Grid>
+</Window>

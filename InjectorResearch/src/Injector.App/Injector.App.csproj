@@ -1,0 +1,32 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <RootNamespace>Injector.App</RootNamespace>
+    <AssemblyName>Injector.App</AssemblyName>
+    <Nullable>enable</Nullable>
+    <LangVersion>latest</LangVersion>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Injector.Payload\Injector.Payload.csproj">
+      <ReferenceOutputAssembly>true</ReferenceOutputAssembly>
+      <Private>true</Private>
+    </ProjectReference>
+  </ItemGroup>
+
+  <Target Name="CopyVictimExe" AfterTargets="Build">
+    <PropertyGroup>
+      <VictimOutDir>$(MSBuildThisFileDirectory)..\Injector.Victim\bin\$(Configuration)\net8.0-windows\</VictimOutDir>
+    </PropertyGroup>
+    <ItemGroup>
+      <VictimFiles Include="$(VictimOutDir)Injector.Victim.exe" />
+      <VictimFiles Include="$(VictimOutDir)Injector.Victim.dll" />
+      <VictimFiles Include="$(VictimOutDir)Injector.Victim.runtimeconfig.json" />
+    </ItemGroup>
+    <Copy SourceFiles="@(VictimFiles)" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true" />
+  </Target>
+
+</Project>

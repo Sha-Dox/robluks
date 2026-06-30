@@ -1,0 +1,22 @@
+# Build output
+bin/
+obj/
+out/
+publish/
+*.user
+*.suo
+.vs/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+._*
+.idea/
+.vscode/
+
+# Test artifacts
+C:\InjectorBuild/
+*.log
+
+# Don't commit a remote URL with creds
+.config/
